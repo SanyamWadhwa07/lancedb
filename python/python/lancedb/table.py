@@ -1964,6 +1964,8 @@ def _sanitize_data(
         )
 
     _validate_schema(target_schema)
+    if not allow_subschema:
+        reader = _append_missing_columns(reader, target_schema)
     reader = _cast_to_target_schema(reader, target_schema, allow_subschema)
 
     return reader
@@ -2041,6 +2043,30 @@ def _restore_declared_nullability(
                         "nullable."
                     )
             yield pa.RecordBatch.from_arrays(batch.columns, schema=schema)
+
+    return pa.RecordBatchReader.from_batches(schema, gen())
+
+
+def _append_missing_columns(
+    reader: pa.RecordBatchReader, target_schema: pa.Schema
+) -> pa.RecordBatchReader:
+    """Append the nullable columns of ``target_schema`` that no row sets."""
+    missing = [
+        field for field in target_schema if field.name not in reader.schema.names
+    ]
+    if not missing:
+        return reader
+    for field in missing:
+        if not field.nullable:
+            raise ValueError(
+                f"Field '{field.name}' is not nullable and is missing from the data"
+            )
+    schema = pa.schema([*reader.schema, *missing], metadata=reader.schema.metadata)
+
+    def gen():
+        for batch in reader:
+            nulls = [pa.nulls(batch.num_rows, field.type) for field in missing]
+            yield pa.RecordBatch.from_arrays([*batch.columns, *nulls], schema=schema)
 
     return pa.RecordBatchReader.from_batches(schema, gen())
 
