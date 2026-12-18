@@ -27,7 +27,8 @@ jobs:
           fetch-depth: 3
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc && sudo apt-get update && sudo apt-get install -y protobuf-compiler libssl-dev
       - name: With the fix
-        run: cargo test -p lancedb --lib --locked -- expr query:: table::delete table::merge table::query table::datafusion dataloader
+        run: |
+          cargo test -p lancedb --lib --locked -- expr query:: table::delete table::merge table::query table::datafusion dataloader
       - name: Without the fix
         run: |
           python3 - <<'PY'
